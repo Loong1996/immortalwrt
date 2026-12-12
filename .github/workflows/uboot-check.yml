@@ -117,13 +117,9 @@ jobs:
           import io, os, pathlib, re, sys
 
           pdir  = pathlib.Path(os.environ["PKG"]) / "patches"
-          # 从上游原样搬进来的补丁，换行和格式不归我们管
-          skip  = {"120", "121"}
           files = sorted(pdir.glob("*.patch"))
           bad = nh = 0
           for p in files:
-              if p.name[:3] in skip:
-                  continue
               lines = io.open(p, encoding="utf-8", errors="surrogateescape",
                               newline="").read().split("\n")
               i = 0
@@ -362,6 +358,8 @@ jobs:
             --disable TOOLS_KWBIMAGE \
             --disable TOOLS_LIBCRYPTO \
             --disable TOOLS_MKEFICAPSULE \
+            --enable  DM_RNG \
+            --enable  RNG_AIROHA \
             --enable  SERIAL_RX_BUFFER \
             --set-val SERIAL_RX_BUFFER_SIZE 256
           # OpenWrt 那边是 oldconfig（交互），CI 里用等价的非交互 olddefconfig

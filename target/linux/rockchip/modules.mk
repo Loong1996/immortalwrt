@@ -6,7 +6,7 @@ define KernelPackage/drm-rockchip
   DEPENDS:=@TARGET_rockchip video-support +kmod-drm-kms-helper \
 	+kmod-drm-dma-helper +kmod-drm-display-helper +kmod-drm-analogix-dp \
 	+kmod-drm-dw-dp +kmod-drm-dw-hdmi +kmod-drm-dw-hdmi-cec +kmod-drm-dw-hdmi-qp \
-	+kmod-drm-dw-mipi-dsi +kmod-drm-dw-mipi-dsi2
+	+kmod-drm-dw-mipi-dsi +kmod-drm-dw-mipi-dsi2 +kmod-phy-mipi-dphy
   KCONFIG:= \
 	CONFIG_DRM_ROCKCHIP \
 	CONFIG_DRM_BRIDGE=y \
@@ -26,15 +26,20 @@ define KernelPackage/drm-rockchip
 	CONFIG_ROCKCHIP_INNO_HDMI=n \
 	CONFIG_ROCKCHIP_LVDS=n \
 	CONFIG_ROCKCHIP_RGB=n \
-	CONFIG_ROCKCHIP_RK3066_HDMI=n
-  FILES:=$(LINUX_DIR)/drivers/gpu/drm/rockchip/rockchipdrm.ko
-  AUTOLOAD:=$(call AutoProbe,rockchipdrm,1)
+	CONFIG_ROCKCHIP_RK3066_HDMI=n \
+	CONFIG_PHY_ROCKCHIP_INNO_HDMI \
+	CONFIG_PHY_ROCKCHIP_SAMSUNG_HDPTX
+  FILES:= \
+	$(LINUX_DIR)/drivers/gpu/drm/rockchip/rockchipdrm.ko \
+	$(LINUX_DIR)/drivers/phy/rockchip/phy-rockchip-inno-hdmi.ko \
+	$(LINUX_DIR)/drivers/phy/rockchip/phy-rockchip-samsung-hdptx.ko
+  AUTOLOAD:=$(call AutoProbe,phy-rockchip-inno-hdmi phy-rockchip-samsung-hdptx rockchipdrm,1)
 endef
 
 define KernelPackage/drm-rockchip/description
   Direct Rendering Manager (DRM) support for the Rockchip VOP and VOP2
   display controllers with their eDP, DP, HDMI, HDMI QP, MIPI DSI and
-  MIPI DSI2 outputs.
+  MIPI DSI2 outputs, and the Innosilicon and Samsung HDPTX HDMI PHYs.
 endef
 
 $(eval $(call KernelPackage,drm-rockchip))
@@ -74,17 +79,6 @@ define KernelPackage/drm-panel-simple/description
   panel goes into a low power state.
 endef
 
-define KernelPackage/phy-rockchip-samsung-hdptx
-  SUBMENU:=$(VIDEO_MENU)
-  TITLE:=Rockchip Samsung HDMI/eDP combo PHY
-  DEPENDS:=@TARGET_rockchip
-  KCONFIG:=CONFIG_PHY_ROCKCHIP_SAMSUNG_HDPTX
-  FILES:=$(LINUX_DIR)/drivers/phy/rockchip/phy-rockchip-samsung-hdptx.ko
-  AUTOLOAD:=$(call AutoProbe,phy-rockchip-samsung-hdptx,1)
-endef
-
-$(eval $(call KernelPackage,phy-rockchip-samsung-hdptx))
-
 
 define KernelPackage/phy-rockchip-samsung-dcphy
   SUBMENU:=$(VIDEO_MENU)
@@ -101,7 +95,7 @@ $(eval $(call KernelPackage,phy-rockchip-samsung-dcphy))
 define KernelPackage/phy-rockchip-inno-csidphy
   SUBMENU:=$(VIDEO_MENU)
   TITLE:=Rockchip Innosilicon MIPI CSI DPHY
-  DEPENDS:=@TARGET_rockchip
+  DEPENDS:=@TARGET_rockchip +kmod-phy-mipi-dphy
   KCONFIG:=CONFIG_PHY_ROCKCHIP_INNO_CSIDPHY
   FILES:=$(LINUX_DIR)/drivers/phy/rockchip/phy-rockchip-inno-csidphy.ko
   AUTOLOAD:=$(call AutoProbe,phy-rockchip-inno-csidphy)
@@ -142,7 +136,7 @@ $(eval $(call KernelPackage,video-rockchip-rga))
 
 define KernelPackage/video-synopsys-hdmirx
   TITLE:=Synopsys DesignWare HDMI receiver support
-  DEPENDS:=@TARGET_rockchip +kmod-video-dma-contig +kmod-cec-core
+  DEPENDS:=@TARGET_rockchip +kmod-video-dma-contig +kmod-cec-core +kmod-hdmi
   KCONFIG:= \
 	CONFIG_VIDEO_SYNOPSYS_HDMIRX \
 	CONFIG_VIDEO_SYNOPSYS_HDMIRX_LOAD_DEFAULT_EDID=y
@@ -156,7 +150,7 @@ $(eval $(call KernelPackage,video-synopsys-hdmirx))
 
 define KernelPackage/video-dw-mipi-csi2rx
   TITLE:=Synopsys DesignWare MIPI CSI-2 receiver
-  DEPENDS:=@TARGET_rockchip +kmod-video-fwnode
+  DEPENDS:=@TARGET_rockchip +kmod-video-fwnode +kmod-phy-mipi-dphy
   KCONFIG:=CONFIG_VIDEO_DW_MIPI_CSI2RX
   FILES:=$(LINUX_DIR)/drivers/media/platform/synopsys/dw-mipi-csi2rx.ko
   AUTOLOAD:=$(call AutoProbe,dw-mipi-csi2rx)
@@ -303,6 +297,25 @@ endef
 
 $(eval $(call KernelPackage,video-rockchip-isp2))
 
+define KernelPackage/video-rockchip-ispp
+  TITLE:=Rockchip rkispp Image Post-Processing unit
+  DEPENDS:=@TARGET_rockchip +kmod-video-rockchip-isp2 +kmod-video-mem2mem \
+	+kmod-video-dma-contig +kmod-video-fwnode +kmod-video-vmalloc
+  KCONFIG:=CONFIG_VIDEO_ROCKCHIP_ISPP \
+	CONFIG_VIDEO_ROCKCHIP_ISPP_FEC=y
+  FILES:=$(LINUX_DIR)/drivers/media/platform/rockchip/ispp/video-rkispp.ko
+  AUTOLOAD:=$(call AutoProbe,video-rkispp)
+  $(call AddDepends/video)
+endef
+
+define KernelPackage/video-rockchip-ispp/description
+  Driver for the Image Post-Processing unit of the Rockchip RV1126:
+  temporal and spatial noise reduction, sharpening, fisheye
+  correction and the scaled outputs fed by the rkisp2 ISP.
+endef
+
+$(eval $(call KernelPackage,video-rockchip-ispp))
+
 define KernelPackage/video-rockchip-rkvenc
   TITLE:=Rockchip RKVENC H.264/HEVC video encoder
   DEPENDS:=@TARGET_rockchip +kmod-video-mem2mem +kmod-video-dma-contig
@@ -318,3 +331,21 @@ define KernelPackage/video-rockchip-rkvenc/description
 endef
 
 $(eval $(call KernelPackage,video-rockchip-rkvenc))
+
+
+define KernelPackage/iommu-vsi
+  SUBMENU:=$(OTHER_MENU)
+  TITLE:=Verisilicon IOMMU support
+  DEPENDS:=@TARGET_rockchip_armv8
+  KCONFIG:=CONFIG_VSI_IOMMU
+  FILES:=$(LINUX_DIR)/drivers/iommu/vsi-iommu.ko
+  AUTOLOAD:=$(call AutoProbe,vsi-iommu)
+endef
+
+define KernelPackage/iommu-vsi/description
+  Driver for the Verisilicon IOMMU in front of the RK3588 AV1 video
+  decoder, which lets the decoder use frame buffers that are not
+  physically contiguous.
+endef
+
+$(eval $(call KernelPackage,iommu-vsi))
